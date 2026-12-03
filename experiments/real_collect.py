@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mas.architectures.impl import BASELINES, REGISTRY
-from mas.benchmarks.tasks import generate_synthetic, load_gsm8k_jsonl
+from mas.benchmarks.tasks import generate_synthetic, load_gsm8k_jsonl, load_math_jsonl
 from mas.router.features import featurize
 from mas.testbed import run_once
 
@@ -35,11 +35,17 @@ def one(i, t, archs):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--data"); ap.add_argument("--synthetic", action="store_true")
+    ap.add_argument("--format", choices=["gsm8k", "math"], default="gsm8k")
     ap.add_argument("--n", type=int, default=100); ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--tag", required=True); ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--archs", nargs="*", default=ALL); ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    tasks = generate_synthetic(a.n, seed=700) if a.synthetic else load_gsm8k_jsonl(a.data, limit=a.start + a.n)[a.start:]
+    if a.synthetic:
+        tasks = generate_synthetic(a.n, seed=700)
+    elif a.format == "math":
+        tasks = load_math_jsonl(a.data, limit=a.start + a.n)[a.start:]
+    else:
+        tasks = load_gsm8k_jsonl(a.data, limit=a.start + a.n)[a.start:]
     backend = os.getenv("LLM_BACKEND", "mock")
     if backend == "mock" and not a.synthetic:
         sys.exit("Set LLM_BACKEND=openai (or anthropic), or use --synthetic.")

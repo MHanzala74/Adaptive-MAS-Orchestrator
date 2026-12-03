@@ -77,6 +77,26 @@ def load_gsm8k_jsonl(path: str | Path, limit: int | None = None) -> list[Task]:
     return tasks
 
 
+def load_math_jsonl(path: str | Path, limit: int | None = None, min_level: int = 3) -> list[Task]:
+    """MATH-500 format ({"problem","answer","level","subject"}); keeps integer-answer problems of level >= min_level.
+
+    Integer answers only, because grading and parse_answer are numeric. This is a restriction of the benchmark and
+    must be stated in the paper.
+    """
+    tasks = []
+    for i, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines()):
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        ans = str(r.get("answer", "")).strip()
+        if not re.fullmatch(r"-?\d+", ans) or int(r.get("level", 0)) < min_level:
+            continue
+        tasks.append(Task(f"math-{i}", r["problem"], ans, min(4, int(r["level"]) - 1), "math"))
+        if limit and len(tasks) >= limit:
+            break
+    return tasks
+
+
 def split(tasks: list[Task], train_frac: float = 0.5, seed: int = 0):
     rng = random.Random(seed)
     t = tasks[:]
